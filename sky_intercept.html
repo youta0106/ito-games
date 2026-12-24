@@ -50,6 +50,26 @@ kbd{font-family:var(--mono);font-size:13px;color:var(--fg);background:#22303c;bo
 .res{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;font-size:15px;color:var(--muted);max-width:360px}
 .res b{font-family:var(--mono);font-weight:400;color:var(--fg);font-size:21px;text-align:right}
 .res b.new{color:var(--gold)}
+.res b.cash{color:#9ce6a8}
+.box.wide{max-width:780px}
+.hrow{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.money{margin:0;font-family:var(--mono);font-size:16px;color:var(--muted)}
+.money b{color:#9ce6a8;font-size:24px;font-weight:400}
+.fleet{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.fc{all:unset;box-sizing:border-box;cursor:pointer;background:rgba(17,26,34,.92);border:1px solid var(--line);border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.fc:focus-visible{outline:3px solid var(--fg);outline-offset:2px}
+.fc.sel{border-color:var(--accent);box-shadow:0 0 0 2px rgba(240,168,48,.35)}
+.fc canvas{width:100%;height:120px;border-radius:6px;background:radial-gradient(ellipse at 50% 45%,#2b4a66,#0e1a26 75%);display:block}
+.fc.locked canvas{filter:grayscale(1) brightness(.55)}
+.fn{font-family:var(--display);font-size:21px;display:flex;align-items:center;justify-content:space-between;gap:6px}
+.fn small{font-family:var(--body);font-size:11px;font-weight:800;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 8px;white-space:nowrap}
+.fc p{margin:0;font-size:12.5px;line-height:1.6;color:var(--muted);min-height:3.2em}
+.bars{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:12px;color:var(--muted)}
+.bars i{font-style:normal;font-family:var(--mono);letter-spacing:2px;color:var(--hud)}
+.tag{font-family:var(--mono);font-size:14px;text-align:center;border-radius:6px;padding:8px;background:#0b1218;color:var(--muted)}
+.tag.on{background:var(--accent);color:#1a1004;font-family:var(--display)}
+.tag.buy{background:#2f7a45;color:#fff}
+.tag.no{background:#1a2229;color:#6f7f8c}
 </style>
 </head>
 <body>
@@ -78,9 +98,10 @@ kbd{font-family:var(--mono);font-size:13px;color:var(--fg);background:#22303c;bo
     </div>
     <div class="btns">
       <button class="btn" id="startBtn">出撃する</button>
+      <button class="btn sec" id="hangarBtn">格納庫（機体を選ぶ）</button>
       <button class="btn sec" id="muteBtn1">音：オン</button>
     </div>
-    <p class="hi">HIGH SCORE <b id="hiTitle">0</b></p>
+    <p class="hi">HIGH SCORE <b id="hiTitle">0</b>　　資金 <b id="moneyTitle" style="color:#9ce6a8">0</b> 円　　機体 <b id="fighterTitle" style="color:var(--fg)">イーグル</b></p>
   </div>
 </div>
 
@@ -105,10 +126,27 @@ kbd{font-family:var(--mono);font-size:13px;color:var(--fg);background:#22303c;bo
       <span>到達ステージ</span><b id="rStage">1</b>
       <span>撃墜数</span><b id="rKills">0</b>
       <span>ハイスコア</span><b id="rHi">0</b>
+      <span>獲得した資金</span><b id="rEarn" class="cash">0</b>
+      <span>所持している資金</span><b id="rMoney" class="cash">0</b>
     </div>
+    <p class="sub" id="rHint" hidden></p>
     <div class="btns">
       <button class="btn" id="retryBtn">もう一度</button>
+      <button class="btn sec" id="overHangarBtn">格納庫へ</button>
       <button class="btn sec" id="titleBtn">タイトルへ</button>
+    </div>
+  </div>
+</div>
+
+<div class="ov" id="hangarOv" hidden>
+  <div class="box wide">
+    <p class="eyebrow">HANGAR</p>
+    <div class="hrow"><h2>格納庫</h2><p class="money">資金 <b id="moneyH">0</b> 円</p></div>
+    <p class="sub">出撃で稼いだ資金（スコアの 1/10）で新しい戦闘機を解放できる。解放した機体はいつでも乗り換えられる。</p>
+    <div class="fleet" id="fleet"></div>
+    <div class="btns">
+      <button class="btn" id="hangarStart">この機体で出撃</button>
+      <button class="btn sec" id="hangarBack">タイトルへもどる</button>
     </div>
   </div>
 </div>
@@ -427,7 +465,19 @@ const JETDEFS={
     wing:[[0,-6],[7,-6],[21,9],[21,12.5],[7.5,15],[0,15]],
     stab:[[0,17],[6,17],[14,22.5],[14,26],[5,25],[0,25]],
     can:[[3.5,-13],[9.5,-8],[9.5,-6],[4,-7.5]],tails:[[7,6],[9.2,21]],canopy:[0,-16,2.4,6],nozz:3.4,ny:25.5,stores:[[12,2,9],[17,5,8]],ins:[15,9],
-    panels:[[8,12.5,19,12.5],[4,-8,8,-4],[11,4,11,14]]}
+    panels:[[8,12.5,19,12.5],[4,-8,8,-4],[11,4,11,14]]},
+  falcon:{w:44,h:56,
+    fus:[[0,-27],[1.6,-22],[3,-15],[4,-8],[5.5,-3],[5.5,14],[4,22],[3,25],[0,25]],
+    wing:[[0,-4],[5.5,-4],[19,9],[19,12],[5.5,12],[0,12]],
+    stab:[[0,16],[4,16],[12,22],[12,25.5],[4,24.5],[0,24.5]],
+    can:null,tails:[[.4,8],[.6,23]],canopy:[0,-16,2.4,6.2],nozz:.01,ny:25.5,stores:[[10,2,9],[19,6,8]],ins:[13,8],
+    panels:[[6,9.5,17,10.5],[4,-3,5.5,-3]]},
+  delta:{w:46,h:58,
+    fus:[[0,-28],[1.6,-23],[3,-16],[4.2,-9],[6,-4],[6,16],[4.6,24],[0,25]],
+    wing:[[0,-6],[6,-6],[21,15],[21,18],[0,18]],
+    stab:[[0,18],[1,18],[1,19],[0,19]],
+    can:[[4,-14],[11,-9],[11,-7],[4.5,-8]],tails:[[.4,6],[.6,22]],canopy:[0,-16,2.4,6],nozz:.01,ny:25.5,stores:[[9,4,9],[15,9,8]],ins:[14,12],
+    panels:[[7,15,20,15],[11,1,11,16]]}
 };
 function jetSprite(defName,pal){
   const D=JETDEFS[defName];
@@ -715,9 +765,30 @@ function boatSprite(){
     g.fillStyle='#2b3035';g.fillRect(-1.2,11,2.4,4);
   });
 }
+function ghostSprite(){
+  const pts=[[0,-26],[6,-16],[25,8],[22,12],[15,8],[9,15],[3,10],[0,11]];
+  return mkSprite(54,54,g=>{
+    g.fillStyle='#4b535c';symPath(g,pts);g.fill();
+    g.fillStyle='rgba(255,255,255,.1)';g.beginPath();g.moveTo(0,-26);g.lineTo(25,8);g.lineTo(0,4);g.closePath();g.fill();
+    g.fillStyle='rgba(0,0,0,.2)';g.beginPath();g.moveTo(0,-26);g.lineTo(-25,8);g.lineTo(0,4);g.closePath();g.fill();
+    g.strokeStyle='rgba(0,0,0,.6)';g.lineWidth=.45;symPath(g,pts);g.stroke();
+    g.strokeStyle='rgba(255,255,255,.12)';g.lineWidth=.35;g.beginPath();g.moveTo(0,-26);g.lineTo(0,11);g.moveTo(-16,2);g.lineTo(16,2);g.moveTo(-10,-6);g.lineTo(10,-6);g.stroke();
+    for(const s of[-1,1]){g.fillStyle='#1c2024';g.beginPath();g.moveTo(s*3.5,-7);g.lineTo(s*8,-3.5);g.lineTo(s*7,-1);g.lineTo(s*3.5,-3.5);g.closePath();g.fill();g.fillRect(s*7-1.8,9,3.6,1.1)}
+    g.fillStyle=lin(g,0,-17,0,-7,['#d8b860','#3a2e10']);g.beginPath();g.ellipse(0,-12,2,5,0,0,TAU);g.fill();
+    g.fillStyle='rgba(255,255,255,.5)';g.beginPath();g.ellipse(-.7,-14,.5,2,0,0,TAU);g.fill();
+    for(const s of[-1,1]){g.save();g.translate(s*15,4);g.fillStyle='#1d3d6e';g.beginPath();g.arc(0,0,1.9,0,TAU);g.fill();g.fillStyle='#c9ced2';g.beginPath();g.arc(0,0,1,0,TAU);g.fill();g.restore()}
+  });
+}
 const SPR={};
 function buildSprites(){
-  SPR.player=jetSprite('eagle',{base:'#a9b4be',camo:['#8f9ba7'],dark:'#56606a',ins:'blue',seed:11});
+  SPR.pf={
+    eagle:jetSprite('eagle',{base:'#a9b4be',camo:['#8f9ba7'],dark:'#56606a',ins:'blue',seed:11}),
+    falcon:jetSprite('falcon',{base:'#b7bec5',camo:['#9aa3ac'],dark:'#646c74',ins:'blue',seed:13}),
+    delta:jetSprite('delta',{base:'#8c9aa6',camo:['#6f7f8d','#a8b4be'],dark:'#4a5560',ins:'blue',seed:15}),
+    strike:jetSprite('flanker',{base:'#5f7088',camo:['#4b5c72','#74869c'],dark:'#323e4c',ins:'blue',seed:17}),
+    ghost:ghostSprite()
+  };
+  SPR.player=SPR.pf.eagle;
   SPR.fighter=jetSprite('flanker',{base:'#7a8896',camo:['#5a6876','#9aa7b3'],dark:'#3c454e',ins:'red',seed:21});
   SPR.swoop=jetSprite('flanker',{base:'#a89571',camo:['#86714c','#c2b38d'],dark:'#5a4c34',ins:'red',seed:31});
   SPR.carrier=jetSprite('flanker',{base:'#56606a',camo:['#434b54'],dark:'#2c3238',ins:'red',seed:41,tailBand:'#e0702a'});
@@ -767,9 +838,26 @@ const diff=()=>stage-1;
 const bs=()=>1+.12*diff();
 const hpMul=()=>1+.3*diff();
 
+const FIGHTERS=[
+  {id:'eagle',name:'イーグル',cls:'制空戦闘機',price:0,desc:'癖のない標準機。まずはこれで腕をみがこう。',speed:330,gun:1,mis:0,lives:3,bombs:3,dmg:1,fire:.085,hit:2.6,bars:[3,2,3,3]},
+  {id:'falcon',name:'ファルコン',cls:'軽量戦闘機',price:5000,desc:'小さくて速い。当たり判定も小さいが、ボムは少なめ。',speed:390,gun:2,mis:0,lives:3,bombs:2,dmg:1,fire:.075,hit:2,bars:[5,3,2,2]},
+  {id:'delta',name:'デルタ',cls:'多用途戦闘機',price:15000,desc:'最初から誘導ミサイルを積んで出撃する、バランスの良い機体。',speed:345,gun:2,mis:1,lives:3,bombs:3,dmg:1,fire:.085,hit:2.6,bars:[3,3,3,3]},
+  {id:'strike',name:'ストライク',cls:'戦闘攻撃機',price:30000,desc:'重装甲で残機とボムが多い。弾が重いぶん、動きは遅め。',speed:290,gun:2,mis:1,lives:4,bombs:5,dmg:1.6,fire:.09,hit:2.8,bars:[1,4,5,5]},
+  {id:'ghost',name:'ゴースト',cls:'ステルス戦闘機',price:60000,desc:'最新鋭のステルス機。機関砲もミサイルも強化済みで連射も速い。',speed:360,gun:3,mis:2,lives:3,bombs:3,dmg:1.3,fire:.07,hit:2.2,bars:[4,5,3,3]},
+];
+let money=Math.max(0,store.get('sky_intercept_money',0)|0);
+let owned=store.get('sky_intercept_owned',['eagle']);if(!Array.isArray(owned))owned=['eagle'];if(!owned.includes('eagle'))owned.push('eagle');
+let F=FIGHTERS.find(f=>f.id===store.get('sky_intercept_sel','eagle')&&owned.includes(f.id))||FIGHTERS[0];
+let paid=true;
+const yen=n=>n.toLocaleString();
+const earned=()=>Math.floor(score/10);
+function payout(){if(paid)return 0;paid=true;const e=earned();money+=e;store.set('sky_intercept_money',money);return e}
+function selectFighter(f){F=f;SPR.player=SPR.pf[f.id];store.set('sky_intercept_sel',f.id);refreshTitle()}
+function refreshTitle(){$('moneyTitle').textContent=yen(money);$('fighterTitle').textContent=F.name;$('hiTitle').textContent=hi.toLocaleString();if(SPR.player)drawHero()}
 function startGame(){
   initAudio();
-  score=0;lives=3;bombs=3;shotLv=1;misLv=0;kills=0;stage=1;
+  SPR.player=SPR.pf[F.id];paid=false;
+  score=0;lives=F.lives;bombs=F.bombs;shotLv=F.gun;misLv=F.mis;kills=0;stage=1;
   P.x=W/2;P.y=H-110;P.inv=2;P.vis=true;P.dead=0;overT=0;
   pBullets=[];missiles=[];items=[];wrecks=[];parts=[];
   hideAll();state='play';engineOn();startStage();
@@ -790,7 +878,7 @@ addEventListener('keydown',e=>{
   keys.add(k.length===1?k.toLowerCase():k);
   if(state==='play'&&(k==='x'||k==='X'||k===' '||k==='b'||k==='B'))useBomb();
   if(k==='p'||k==='P'||k==='Escape'){if(state==='play')pause();else if(state==='pause')resume()}
-  if(k==='Enter'&&(state==='title'||state==='over'))startGame();
+  if(k==='Enter'&&(state==='title'||state==='over')&&document.activeElement?.tagName!=='BUTTON')startGame();
 });
 addEventListener('keyup',e=>{const k=e.key;keys.delete(k.length===1?k.toLowerCase():k)});
 addEventListener('blur',()=>{keys.clear();if(state==='play')pause()});
@@ -819,18 +907,57 @@ const endDrag=e=>{if(drag&&e.pointerId===drag.id)drag=null};
 cv.addEventListener('pointerup',endDrag);cv.addEventListener('pointercancel',endDrag);
 
 /* ---------- 画面切り替え ---------- */
-function hideAll(){['titleOv','pauseOv','overOv'].forEach(i=>$(i).hidden=true)}
+function hideAll(){['titleOv','pauseOv','overOv','hangarOv'].forEach(i=>$(i).hidden=true)}
 function pause(){state='pause';keys.clear();drag=null;engineOff();$('pauseOv').hidden=false}
 function resume(){hideAll();state='play';last=performance.now();initAudio();engineOn()}
-function toTitle(){engineOff();hideAll();state='title';theme=THEMES[0];resetBackground();enemies=[];eBullets=[];pBullets=[];missiles=[];items=[];wrecks=[];boss=null;banner=null;$('hiTitle').textContent=hi.toLocaleString();$('titleOv').hidden=false}
+function toTitle(){payout();engineOff();hideAll();state='title';theme=THEMES[0];resetBackground();enemies=[];eBullets=[];pBullets=[];missiles=[];items=[];wrecks=[];boss=null;banner=null;refreshTitle();$('titleOv').hidden=false}
 function gameOver(){
   state='over';engineOff();
   const isNew=score>hi;if(isNew){hi=score;store.set('sky_intercept_hi',hi)}
   $('rScore').textContent=score.toLocaleString();$('rStage').textContent=stage;$('rKills').textContent=kills;
   $('rHi').textContent=hi.toLocaleString()+(isNew?'　新記録！':'');$('rHi').className=isNew?'new':'';
+  const e=payout();
+  $('rEarn').textContent='+'+yen(e)+' 円';$('rMoney').textContent=yen(money)+' 円';
+  const next=FIGHTERS.find(f=>!owned.includes(f.id));
+  $('rHint').hidden=!next;
+  if(next)$('rHint').textContent=money>=next.price?`資金が貯まった！ 格納庫で「${next.name}」（${yen(next.price)} 円）を解放できる。`:`次の機体「${next.name}」まで あと ${yen(next.price-money)} 円。`;
   $('overOv').hidden=false;
 }
-$('startBtn').onclick=startGame;$('retryBtn').onclick=startGame;
+function openHangar(){engineOff();hideAll();state='title';renderHangar();$('hangarOv').hidden=false}
+function renderHangar(){
+  $('moneyH').textContent=yen(money);
+  const box=$('fleet');box.textContent='';
+  const r=Math.min(window.devicePixelRatio||1,2);
+  for(const f of FIGHTERS){
+    const own=owned.includes(f.id),sel=F.id===f.id;
+    const card=document.createElement('button');card.type='button';
+    card.className='fc'+(sel?' sel':'')+(own?'':' locked');
+    card.setAttribute('aria-pressed',sel?'true':'false');
+    const c=document.createElement('canvas');c.width=220*r;c.height=120*r;
+    const g=c.getContext('2d');g.scale(r,r);const sp=SPR.pf[f.id],h=100,w=h*sp.w/sp.h;
+    g.save();g.translate(124,72);g.rotate(.12);g.globalAlpha=.35;g.drawImage(sp.sil,-w/2,-h/2,w,h);g.restore();
+    g.save();g.translate(110,60);g.rotate(.12);g.drawImage(sp.c,-w/2,-h/2,w,h);g.restore();
+    const bar=n=>'▮'.repeat(n)+'▯'.repeat(5-n);
+    const info=document.createElement('div');info.style.display='contents';
+    info.innerHTML=`<div class="fn">${f.name}<small>${f.cls}</small></div><p>${f.desc}</p>
+      <div class="bars"><span>速さ</span><i>${bar(f.bars[0])}</i><span>火力</span><i>${bar(f.bars[1])}</i><span>耐久</span><i>${bar(f.bars[2])}</i><span>ボム</span><i>${bar(f.bars[3])}</i></div>`;
+    const tag=document.createElement('div');
+    if(sel){tag.className='tag on';tag.textContent='搭乗中'}
+    else if(own){tag.className='tag';tag.textContent='タップで乗り換え'}
+    else if(money>=f.price){tag.className='tag buy';tag.textContent=`${yen(f.price)} 円で解放する`}
+    else{tag.className='tag no';tag.textContent=`🔒 ${yen(f.price)} 円（あと ${yen(f.price-money)} 円）`}
+    card.append(c,info,tag);
+    card.onclick=()=>{
+      if(own){selectFighter(f)}
+      else if(money>=f.price){money-=f.price;owned.push(f.id);store.set('sky_intercept_money',money);store.set('sky_intercept_owned',owned);selectFighter(f);initAudio();sfx.power()}
+      else return;
+      renderHangar();
+    };
+    box.append(card);
+  }
+}
+$('startBtn').onclick=startGame;$('retryBtn').onclick=startGame;$('hangarStart').onclick=startGame;
+$('hangarBtn').onclick=openHangar;$('overHangarBtn').onclick=openHangar;$('hangarBack').onclick=toTitle;
 $('resumeBtn').onclick=resume;$('quitBtn').onclick=toTitle;$('titleBtn').onclick=toTitle;
 $('muteBtn1').onclick=$('muteBtn2').onclick=()=>{initAudio();setMute(!muted)};
 
@@ -1213,15 +1340,15 @@ function hitPlayer(){
   if(P.inv>0||bombing>0||!P.vis||P.dead)return;
   explode(P.x,P.y,2.2);sfx.die();flash=.35;
   addWreck(SPR.player,{x:P.x,y:P.y,ang:0,vx:0,vy:-60,alt:1},1.6,rand(-5,5));
-  P.vis=false;P.dead=1.4;lives--;shotLv=Math.max(1,shotLv-1);misLv=Math.max(0,misLv-1);
+  P.vis=false;P.dead=1.4;lives--;shotLv=Math.max(Math.min(F.gun,2),shotLv-1);misLv=Math.max(0,misLv-1);
   for(const b of eBullets)b.dead=true;
   if(lives<=0){overT=1.8;engineOff()}
 }
 function firePlayer(dt){
   P.fireT-=dt;muzzle-=dt;
   if(P.fireT<=0){
-    P.fireT=.085;muzzle=.04;
-    const add=(dx,a)=>pBullets.push({x:P.x+dx+rand(-.6,.6),y:P.y-20,vx:Math.sin(a)*940,vy:-Math.cos(a)*940,dmg:1,dead:false});
+    P.fireT=F.fire;muzzle=.04;
+    const add=(dx,a)=>pBullets.push({x:P.x+dx+rand(-.6,.6),y:P.y-20,vx:Math.sin(a)*940,vy:-Math.cos(a)*940,dmg:F.dmg,dead:false});
     add(-5,0);add(5,0);
     if(shotLv>=2){add(-10,-.11);add(10,.11)}
     if(shotLv>=3)add(0,0);
@@ -1252,7 +1379,7 @@ function updatePlayer(dt){
   if(keys.has('ArrowRight')||keys.has('d'))mx++;
   if(keys.has('ArrowUp')||keys.has('w'))my--;
   if(keys.has('ArrowDown')||keys.has('s'))my++;
-  const sp=keys.has('Shift')?160:330,len=Math.hypot(mx,my)||1;
+  const sp=keys.has('Shift')?F.speed*.5:F.speed,len=Math.hypot(mx,my)||1;
   P.x=clamp(P.x+mx/len*sp*dt,16,W-16);P.y=clamp(P.y+my/len*sp*dt,40,H-30);
   let bankT=mx;
   if(drag&&P.dragVx)bankT=clamp(P.dragVx/6,-1,1);
@@ -1359,7 +1486,7 @@ function collisions(){
   if(!P.vis||P.dead)return;
   for(const b of eBullets){
     if(b.dead)continue;
-    const r=BRAD[b.k]*.75+2.6;
+    const r=BRAD[b.k]*.75+F.hit;
     if((b.x-P.x)**2+(b.y-P.y-2)**2<r*r){b.dead=true;hitPlayer();if(!P.vis)return}
   }
   for(const e of enemies){
@@ -1606,6 +1733,7 @@ function drawHud(){
   txt(String(score).padStart(8,'0'),14,22,'22px '+MONO,HUDC);
   txt('HI '+String(Math.max(hi,score)).padStart(8,'0'),W/2+20,10,'14px '+MONO,'#ffd25a','center');
   txt('STAGE '+String(stage).padStart(2,'0'),W/2+20,28,'13px '+MONO,'rgba(168,255,180,.85)','center');
+  if(!(boss&&!boss.dead&&!boss.entering))txt('資金 +'+yen(earned())+'円',14,50,'800 11px '+BODY,'#9ce6a8');
   ctx.fillStyle='rgba(0,0,0,.35)';rr(PAUSE_BTN.x,PAUSE_BTN.y,PAUSE_BTN.w,PAUSE_BTN.h,6);ctx.fill();
   ctx.strokeStyle='rgba(168,255,180,.5)';ctx.lineWidth=1;ctx.stroke();
   ctx.fillStyle=HUDC;ctx.fillRect(PAUSE_BTN.x+12,PAUSE_BTN.y+10,4,16);ctx.fillRect(PAUSE_BTN.x+21,PAUSE_BTN.y+10,4,16);
@@ -1747,8 +1875,8 @@ function drawHero(){
 }
 buildSprites();buildFx();themeAssets(THEMES[0]);
 setMute(muted);
-$('hiTitle').textContent=hi.toLocaleString();
-resetBackground();drawHero();
+SPR.player=SPR.pf[F.id];
+resetBackground();refreshTitle();
 requestAnimationFrame(frame);
 // 次のステージの景色は空いている時間に先に作っておく
 setTimeout(()=>themeAssets(THEMES[1]),1500);setTimeout(()=>themeAssets(THEMES[2]),3000);
