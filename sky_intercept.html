@@ -492,6 +492,8 @@ const JETDEFS={
     can:[[4,-14],[11,-9],[11,-7],[4.5,-8]],tails:[[.4,6],[.6,22]],canopy:[0,-16,2.4,6],nozz:.01,ny:25.5,stores:[[9,4,9],[15,9,8]],ins:[14,12],
     panels:[[7,15,20,15],[11,1,11,16]]}
 };
+JETDEFS.su35=Object.assign({},JETDEFS.flanker,{can:null,canopy:[0,-16,2.5,6.4]});
+JETDEFS.su30=Object.assign({},JETDEFS.flanker,{canopy:[0,-14,2.4,8.6]});
 function jetSprite(defName,pal){
   const D=JETDEFS[defName];
   return mkSprite(D.w,D.h,g=>{
@@ -799,8 +801,12 @@ function buildSprites(){
     falcon:jetSprite('falcon',{base:'#b7bec5',camo:['#9aa3ac'],dark:'#646c74',ins:'blue',seed:13}),
     delta:jetSprite('delta',{base:'#8c9aa6',camo:['#6f7f8d','#a8b4be'],dark:'#4a5560',ins:'blue',seed:15}),
     strike:jetSprite('flanker',{base:'#5f7088',camo:['#4b5c72','#74869c'],dark:'#323e4c',ins:'blue',seed:17}),
-    ghost:ghostSprite()
+    ghost:ghostSprite(),
+    su30:jetSprite('su30',{base:'#b9ad92',camo:['#9c8e70','#d0c6ae'],dark:'#5e5442',ins:'blue',seed:19}),
+    su35:jetSprite('su35',{base:'#93a8bd',camo:['#6f86a0','#b8c6d4'],dark:'#44546a',ins:'blue',seed:23})
   };
+  SPR.su35=jetSprite('su35',{base:'#7f97b0',camo:['#5a7391','#a8b9ca','#3f536b'],dark:'#2e3a4a',ins:'red',seed:51,tailBand:'#d62a2a'});
+  SPR.su30=jetSprite('su30',{base:'#8a96a2',camo:['#6c7a88','#a9b4bf'],dark:'#3e4852',ins:'red',seed:61});
   SPR.player=SPR.pf.eagle;
   SPR.fighter=jetSprite('flanker',{base:'#7a8896',camo:['#5a6876','#9aa7b3'],dark:'#3c454e',ins:'red',seed:21});
   SPR.swoop=jetSprite('flanker',{base:'#a89571',camo:['#86714c','#c2b38d'],dark:'#5a4c34',ins:'red',seed:31});
@@ -856,6 +862,8 @@ const FIGHTERS=[
   {id:'falcon',name:'ファルコン',cls:'軽量戦闘機',price:5000,desc:'小さくて速い。当たり判定も小さいが、ボムは少なめ。',speed:390,gun:2,mis:0,lives:3,bombs:2,dmg:1,fire:.075,hit:2,bars:[5,3,2,2]},
   {id:'delta',name:'デルタ',cls:'多用途戦闘機',price:15000,desc:'最初から誘導ミサイルを積んで出撃する、バランスの良い機体。',speed:345,gun:2,mis:1,lives:3,bombs:3,dmg:1,fire:.085,hit:2.6,bars:[3,3,3,3]},
   {id:'strike',name:'ストライク',cls:'戦闘攻撃機',price:30000,desc:'重装甲で残機とボムが多い。弾が重いぶん、動きは遅め。',speed:290,gun:2,mis:1,lives:4,bombs:5,dmg:1.6,fire:.09,hit:2.8,bars:[1,4,5,5]},
+  {id:'su30',name:'Su-30',cls:'複座多用途戦闘機',price:0,reward:true,desc:'Su-35 隊の護衛機。2人乗りで頑丈、残機4で最初からミサイル付き。',speed:340,gun:2,mis:1,lives:4,bombs:3,dmg:1.2,fire:.08,hit:2.7,bars:[3,4,4,3]},
+  {id:'su35',name:'Su-35',cls:'超機動戦闘機',price:0,reward:true,desc:'ステージ4のエース機。推力偏向で速く、機関砲もミサイルも強い。',speed:375,gun:3,mis:2,lives:3,bombs:4,dmg:1.4,fire:.07,hit:2.4,bars:[5,5,3,4]},
   {id:'ghost',name:'ゴースト',cls:'ステルス戦闘機',price:60000,desc:'最新鋭のステルス機。機関砲もミサイルも強化済みで連射も速い。',speed:360,gun:3,mis:2,lives:3,bombs:3,dmg:1.3,fire:.07,hit:2.2,bars:[4,5,3,3]},
 ];
 let money=Math.max(0,store.get('sky_intercept_money',0)|0);
@@ -946,7 +954,7 @@ function gameOver(){
   $('rHi').textContent=hi.toLocaleString()+(isNew?'　新記録！':'');$('rHi').className=isNew?'new':'';
   const e=payout();
   $('rEarn').textContent='+'+yen(e)+' 円';$('rMoney').textContent=yen(money)+' 円';
-  const next=FIGHTERS.find(f=>!owned.includes(f.id));
+  const next=FIGHTERS.find(f=>!owned.includes(f.id)&&!f.reward);
   $('rHint').hidden=!next;
   if(next)$('rHint').textContent=money>=next.price?`資金が貯まった！ 格納庫で「${next.name}」（${yen(next.price)} 円）を解放できる。`:`次の機体「${next.name}」まで あと ${yen(next.price-money)} 円。`;
   $('overOv').hidden=false;
@@ -992,12 +1000,13 @@ function renderHangar(){
     const ul=Object.values(upOf(f.id)).reduce((a,b)=>a+b,0);
     if(sel){tag.className='tag on';tag.textContent='搭乗中'+(ul?`（強化 ${ul}段階）`:'')}
     else if(own){tag.className='tag';tag.textContent='タップで乗り換え'+(ul?`（強化 ${ul}段階）`:'')}
+    else if(f.reward){tag.className='tag no';tag.textContent='🏆 ステージ4のボス Su-35 を倒すと入手'}
     else if(money>=f.price){tag.className='tag buy';tag.textContent=`${yen(f.price)} 円で解放する`}
     else{tag.className='tag no';tag.textContent=`🔒 ${yen(f.price)} 円（あと ${yen(f.price-money)} 円）`}
     card.append(c,info,tag);
     card.onclick=()=>{
       if(own){selectFighter(f)}
-      else if(money>=f.price){money-=f.price;owned.push(f.id);store.set('sky_intercept_money',money);store.set('sky_intercept_owned',owned);selectFighter(f);initAudio();sfx.power()}
+      else if(!f.reward&&money>=f.price){money-=f.price;owned.push(f.id);store.set('sky_intercept_money',money);store.set('sky_intercept_owned',owned);selectFighter(f);initAudio();sfx.power()}
       else return;
       renderHangar();
     };
@@ -1022,6 +1031,7 @@ const ENEMY={
   transport:{hp:40,hw:54,hh:34,score:2000,alt:1.5,air:true},
   sub:{hp:16,hw:8,hh:42,score:800,alt:0,air:false},
   boat:{hp:4,hw:7,hh:17,score:200,alt:0,air:false},
+  su30:{hp:5,hw:16,hh:18,score:400,alt:1,air:true},
   boss:{hp:1000,hw:150,hh:44,score:50000,alt:2.4,air:true},
 };
 function makeEnemy(type,x,y,o){
@@ -1089,14 +1099,17 @@ const BOSSES={
   battleship:{name:'超大型戦艦',hp:1100,hw:33,hh:150,alt:0,air:false,body:null,y0:-200},
   gunship:{name:'重武装ガンシップ',hp:850,hw:36,hh:66,alt:.8,air:true,body:[24,50],y0:-100},
   fortress:{name:'空中要塞',hp:1000,hw:150,hh:44,alt:2.4,air:true,body:[120,28],y0:-120},
+  su35:{name:'エース Su-35',hp:300,hw:18,hh:22,alt:1,air:true,body:[11,15],y0:-60},
 };
 const BOSS_ORDER=['battleship','gunship','fortress'];
-const bossKind=()=>BOSS_ORDER[(stage-1)%BOSS_ORDER.length];
+const bossKind=()=>stage%4===0?'su35':BOSS_ORDER[(stage-1)%BOSS_ORDER.length];
+const ES_SLOT=[[-60,-34],[60,-34],[-120,-64],[120,-64],[-180,-94],[180,-94],[-60,62],[60,62],[-120,32],[120,32],[-180,2],[180,2],[0,-100],[-90,-140],[90,-140]];
 const rot=(x,y,a)=>[x*Math.cos(a)-y*Math.sin(a),x*Math.sin(a)+y*Math.cos(a)];
 function spawnBoss(){
   const k=bossKind(),D=BOSSES[k];
   boss=makeEnemy('boss',W/2,D.y0,{kind:k,name:D.name,hw:D.hw,hh:D.hh,alt:D.alt,air:D.air,body:D.body,entering:true,pt:0,spin:0,turT:1,mt:2.5,burst:0,bi:0,rot:0,gx:W/2,gy:180,moveT:0,ang:k==='gunship'?Math.PI:0});
   boss.hp=boss.max=Math.ceil(D.hp*(1+.45*diff()));
+  if(k==='su35'){boss.diveT=4;ES_SLOT.forEach(([ox,oy],i)=>later(.3+i*.12,()=>makeEnemy('su30',clamp(W/2+ox,24,W-24),-40,{slot:i,mode:'form',ang:Math.PI,fireT:rand(2,4),drop:i%5===0})))}
 }
 function launchMissile(x,y,a){eBullets.push({x,y,vx:Math.cos(a)*80,vy:Math.sin(a)*80,k:'m',home:2.4,sp:135*bs(),dead:false})}
 
@@ -1185,12 +1198,31 @@ function updateEnemy(e,dt){
     if(Math.random()<dt*30)addPart('foam',e.x+rand(-4,4),e.y-14,rand(-20,20),BG_SPEED,rand(.6,1.1),rand(2,3.5));
     if(e.y>H+50)e.dead=true;
     break;}
+  case'su30':{
+    const lead=boss&&!boss.dead&&boss.kind==='su35'?boss:null;
+    if(!lead&&e.mode!=='dive')e.mode='flee';
+    if(e.mode==='form'){
+      const[ox,oy]=ES_SLOT[e.slot],tx=clamp(lead.x+ox+Math.sin(e.t*1.3+e.slot)*10,24,W-24),ty=clamp(lead.y+oy+Math.cos(e.t*1.1+e.slot)*8,30,H*.55);
+      let vx=(tx-e.x)*2.2,vy=(ty-e.y)*2.2;const v=Math.hypot(vx,vy);if(v>280){vx*=280/v;vy*=280/v}
+      e.vx=vx;e.vy=vy;e.x+=vx*dt;e.y+=vy*dt;e.ang=Math.PI-clamp(vx/400,-.4,.4);
+      if(e.fireT<=0&&canFire(e)){shoot(e.x,e.y+14,aim(e.x,e.y),165,'o');mflash(e.x,e.y+16);e.fireT=rand(2.4,4)-Math.min(1,d*.2)}
+    }else if(e.mode==='dive'){
+      if(e.y<P.y-120)e.vx+=clamp((P.x-e.x)*2-e.vx,-500,500)*dt*2;
+      e.vy=Math.min(e.vy+260*dt,420);e.x+=e.vx*dt;e.y+=e.vy*dt;e.ang=Math.atan2(e.vx,-e.vy);
+      if(e.shots<2&&e.fireT<=0&&canFire(e)){fan(e.x,e.y+14,aim(e.x,e.y),3,.14,200,'o');mflash(e.x,e.y+16);e.shots++;e.fireT=.45}
+      if(e.y>H+40){if(lead){e.mode='form';e.y=-40;e.x=rand(40,W-40);e.shots=0}else e.dead=true}
+    }else{
+      e.vy=Math.max(e.vy-500*dt,-340);e.y+=e.vy*dt;e.ang=Math.atan2(e.vx*.2,-e.vy);
+      if(e.y<-60)e.dead=true;
+    }
+    break;}
   case'boss':updateBoss(e,dt);break;
   }
 }
 function updateBoss(e,dt){
   if(e.kind==='battleship')return updBattleship(e,dt);
   if(e.kind==='gunship')return updGunship(e,dt);
+  if(e.kind==='su35')return updSu35(e,dt);
   updFortress(e,dt);
 }
 function updBattleship(e,dt){
@@ -1246,6 +1278,34 @@ function updGunship(e,dt){
     if(e.turT<=0){fan(e.x,e.y,aim(e.x,e.y),5+Math.min(4,d),.15,180,'b');e.turT=1.5}
   }
 }
+function updSu35(e,dt){
+  const d=diff(),r=e.hp/e.max;
+  if(e.entering){e.y+=170*dt;e.ang=Math.PI;if(e.y>=150){e.entering=false;e.t=0}return}
+  e.moveT-=dt;if(e.moveT<=0){e.gx=rand(70,W-70);e.gy=rand(90,r>.5?240:300);e.moveT=r>.5?1.5:1}
+  let vx=(e.gx-e.x)*2.6,vy=(e.gy-e.y)*2.6;const v=Math.hypot(vx,vy),mx=r>.5?340:420;if(v>mx){vx*=mx/v;vy*=mx/v}
+  e.vx=vx;e.vy=vy;e.x+=vx*dt;e.y+=vy*dt;e.ang=Math.PI-clamp(vx/360,-.6,.6);
+  if(r<.6&&Math.random()<dt*(r<.3?18:7)){const[ox,oy]=rot(rand(-6,6),20,e.ang);addPart('smoke',e.x+ox,e.y+oy,rand(-10,10),-40,rand(.6,1.1),rand(4,7));if(r<.3&&Math.random()<.3)addPart('fire',e.x+ox,e.y+oy,0,0,.3,5)}
+  // 護衛の Su-30 を突撃させる
+  e.diveT-=dt;
+  if(e.diveT<=0){
+    const c=enemies.filter(o=>o.type==='su30'&&o.mode==='form'&&!o.dead&&o.y>20);
+    const n=r>.5?1:2;
+    for(let i=0;i<n&&c.length;i++){const o=c.splice(Math.random()*c.length|0,1)[0];o.mode='dive';o.vx=0;o.vy=120;o.shots=0;o.fireT=.3}
+    e.diveT=r>.5?2.2:1.5;
+  }
+  if(!canFire(e))return;
+  e.pt-=dt;e.mt-=dt;e.turT-=dt;
+  const nx=e.x+Math.sin(e.ang)*24,ny=e.y-Math.cos(e.ang)*24;
+  if(e.burst>0){
+    e.burst-=dt;e.bi-=dt;
+    if(e.bi<=0){e.bi=.09;shoot(nx,ny,aim(nx,ny)+rand(-.05,.05),240,'o');mflash(nx,ny,5);sfx.shot()}
+  }else if(e.pt<=0){e.burst=r>.5?.5:.8;e.pt=r>.5?1.6:1.2;e.bi=0}
+  if(e.mt<=0){
+    for(const s of[-1,1]){const[ox,oy]=rot(s*14,4,e.ang);launchMissile(e.x+ox,e.y+oy,e.ang-Math.PI/2+s*.5);addPart('smoke',e.x+ox,e.y+oy,0,0,.6,6)}
+    e.mt=r>.5?3.6:2.4;
+  }
+  if(r<=.5&&e.turT<=0){fan(e.x,e.y,aim(e.x,e.y),5+Math.min(4,d),.17,170,'b');mflash(e.x,e.y,10);e.turT=1.7}
+}
 function updFortress(e,dt){
   const d=diff();
   if(e.entering){e.y+=60*dt;if(e.y>=150){e.y=150;e.entering=false;e.t=0}return}
@@ -1274,7 +1334,7 @@ function damage(e,amt){
 }
 function kill(e){
   e.dead=true;score+=e.score;kills++;
-  const s={fighter:1,swoop:1,heli:1.3,ship:1.5,bomber:2.4,boss:4,attacker:1.3,stealth:1.1,drone:.6,transport:2.2,sub:1.5,boat:.8}[e.type];
+  const s={fighter:1,swoop:1,heli:1.3,ship:1.5,bomber:2.4,boss:4,attacker:1.3,stealth:1.1,drone:.6,transport:2.2,sub:1.5,boat:.8,su30:1.1}[e.type];
   explode(e.x,e.y,s);
   if(e.type==='fighter'||e.type==='swoop')addWreck(e.carrier?SPR.carrier:SPR[e.type],e,1,rand(-4,4));
   else if(e.type==='heli')addWreck(SPR.heli,e,1.4,rand(6,9)*(Math.random()<.5?-1:1));
@@ -1592,16 +1652,22 @@ function updateStage(dt){
     phaseT+=dt;
     if(boss.kind==='fortress')boss.y+=20*dt;
     else if(boss.kind==='gunship'){boss.ang+=dt*4;boss.y+=30*dt}
+    else if(boss.kind==='su35'){boss.ang+=dt*7;boss.y+=45*dt}
     if(Math.random()<dt*12)explode(boss.x+rand(-boss.hw,boss.hw)*.9,boss.y+rand(-boss.hh,boss.hh)*.8,1.2);
     if(phaseT>2.2){
       explode(boss.x,boss.y,5);flash=.8;shake=22;
       if(boss.kind==='battleship')wrecks.push({sp:SPR.battleship,x:boss.x,y:boss.y,ang:0,t:0,dur:5,ship:true,dead:false});
       else if(boss.kind==='gunship')addWreck(SPR.gunship,boss,1.8,5);
+      else if(boss.kind==='su35'){
+        addWreck(SPR.su35,boss,1.6,7);
+        const got=['su35','su30'].filter(id=>!owned.includes(id));
+        if(got.length){owned.push(...got);store.set('sky_intercept_owned',owned);boss.reward=true}
+      }
       for(let i=0;i<8;i++)addPart('debris',boss.x+rand(-120,120),boss.y,rand(-150,150),rand(-150,150),1.2,5);
       for(let i=0;i<4;i++)items.push({x:boss.x+(i-1.5)*50,y:boss.y,k:i===0&&lives<5?'1UP':pickItem(),t:0,dead:false});
       const bonus=20000*stage+lives*5000;score+=bonus;
       phase='clear';phaseT=0;sfx.clear();
-      banner={big:'MISSION CLEAR',small:'ボーナス +'+bonus.toLocaleString(),t:0,dur:4};
+      banner={big:'MISSION CLEAR',small:'ボーナス +'+bonus.toLocaleString(),extra:boss.reward?'Su-35 と Su-30 を入手！ 格納庫で乗り換えられる':null,t:0,dur:boss.reward?5.5:4};
     }
   }else if(phase==='clear'){
     phaseT+=dt;if(phaseT>4.5){stage++;startStage()}
@@ -1636,7 +1702,7 @@ function drawEnemy(e){
     ctx.restore();return;
   }
   ctx.rotate(e.ang);
-  if(e.type==='fighter'||e.type==='swoop'){
+  if(e.type==='fighter'||e.type==='swoop'||e.type==='su30'){
     const fl=8+Math.random()*5;drawBurner(-3.4,25,fl,2,.8);drawBurner(3.4,25,fl,2,.8);
     blit(sp);
     if(e.carrier&&((time*2)%1)<.15){ctx.globalCompositeOperation='lighter';ctx.drawImage(FX.glow,-8,-4,16,16);ctx.globalCompositeOperation='source-over'}
@@ -1685,7 +1751,14 @@ function drawEnemy(e){
     ctx.fillStyle='rgba(240,250,252,.5)';ctx.beginPath();ctx.ellipse(0,-19,3.5,3,0,0,TAU);ctx.fill();
     blit(sp);
   }else if(e.type==='boss'){
-    if(e.kind==='gunship')drawGunship(e,sp);else drawBoss(e,sp);
+    if(e.kind==='gunship')drawGunship(e,sp);
+    else if(e.kind==='su35'){
+      const fl=12+Math.random()*7;drawBurner(-3.4,25,fl,2.4,1);drawBurner(3.4,25,fl,2.4,1);
+      blit(sp);
+      if(e.flash>0){ctx.globalAlpha=.3;blit(sp,sp.wht);ctx.globalAlpha=1}
+      if(!e.entering&&Math.abs(e.vx)>200){ctx.strokeStyle='rgba(255,255,255,.35)';ctx.lineWidth=.8;ctx.beginPath();for(const s of[-1,1]){ctx.moveTo(s*21,11);ctx.lineTo(s*21,30)}ctx.stroke()}
+    }
+    else drawBoss(e,sp);
   }
   if(e.flash>0&&e.type!=='boss'){ctx.globalAlpha=.5*(e.av==null?1:e.av);blit(sp,sp.wht);ctx.globalAlpha=1}
   ctx.restore();
@@ -1832,6 +1905,7 @@ function drawHud(){
       ctx.fillStyle=banner.warn?'rgba(255,90,74,.8)':'rgba(168,255,180,.6)';ctx.fillRect(0,H/2-62,W,2);ctx.fillRect(0,H/2+48,W,2);
       txt(banner.big,W/2,H/2-26,(banner.warn?'50px ':'42px ')+MONO,banner.warn?'#ff6a5a':'#fff','center','middle');
       txt(banner.small,W/2,H/2+20,'800 17px '+BODY,banner.warn?'#ffd2c8':'#ffd25a','center','middle');
+      if(banner.extra){ctx.fillStyle='rgba(0,0,0,.5)';ctx.fillRect(0,H/2+52,W,34);txt(banner.extra,W/2,H/2+69,'800 15px '+BODY,'#9ce6a8','center','middle')}
       ctx.globalAlpha=1;
     }
   }
