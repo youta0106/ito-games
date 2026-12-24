@@ -70,6 +70,18 @@ kbd{font-family:var(--mono);font-size:13px;color:var(--fg);background:#22303c;bo
 .tag.on{background:var(--accent);color:#1a1004;font-family:var(--display)}
 .tag.buy{background:#2f7a45;color:#fff}
 .tag.no{background:#1a2229;color:#6f7f8c}
+.ups{background:rgba(17,26,34,.92);border:1px solid var(--line);border-left:3px solid #9ce6a8;border-radius:8px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.ups h3{margin:0;font-family:var(--display);font-weight:400;font-size:19px}
+.ups h3 small{font-family:var(--body);font-size:12px;font-weight:800;color:var(--muted);margin-left:8px}
+.up{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 12px;padding:10px 12px;border-radius:6px;background:#0d151c;border:1px solid #1f2d39}
+.up:focus-visible{outline:3px solid var(--fg);outline-offset:2px}
+.up[aria-disabled="true"]{cursor:default}
+.up b{font-size:14px;color:var(--fg)}
+.up .ef{grid-column:1;font-size:12px;color:var(--muted);line-height:1.5}
+.up .pip{font-family:var(--mono);letter-spacing:3px;color:#9ce6a8;font-size:13px}
+.up .cost{grid-row:1 / span 3;grid-column:2;font-family:var(--mono);font-size:14px;border-radius:6px;padding:8px 10px;text-align:center;min-width:96px;background:#2f7a45;color:#fff}
+.up .cost.no{background:#1a2229;color:#6f7f8c}
+.up .cost.max{background:#2a2410;color:var(--gold)}
 </style>
 </head>
 <body>
@@ -142,7 +154,8 @@ kbd{font-family:var(--mono);font-size:13px;color:var(--fg);background:#22303c;bo
   <div class="box wide">
     <p class="eyebrow">HANGAR</p>
     <div class="hrow"><h2>格納庫</h2><p class="money">資金 <b id="moneyH">0</b> 円</p></div>
-    <p class="sub">出撃で稼いだ資金（スコアの 1/10）で新しい戦闘機を解放できる。解放した機体はいつでも乗り換えられる。</p>
+    <p class="sub">出撃で稼いだ資金（スコアの 1/10）で、搭乗中の機体を強化したり、新しい戦闘機を解放したりできる。強化は機体ごとに残る。</p>
+    <div class="ups" id="ups"></div>
     <div class="fleet" id="fleet"></div>
     <div class="btns">
       <button class="btn" id="hangarStart">この機体で出撃</button>
@@ -849,15 +862,30 @@ let money=Math.max(0,store.get('sky_intercept_money',0)|0);
 let owned=store.get('sky_intercept_owned',['eagle']);if(!Array.isArray(owned))owned=['eagle'];if(!owned.includes('eagle'))owned.push('eagle');
 let F=FIGHTERS.find(f=>f.id===store.get('sky_intercept_sel','eagle')&&owned.includes(f.id))||FIGHTERS[0];
 let paid=true;
+const UPGRADES=[
+  {k:'eng',name:'エンジン',max:5,cost:[800,1500,2500,4000,6000],ef:l=>`移動の速さ +${l*7}%`},
+  {k:'gun',name:'機関砲',max:5,cost:[1000,2000,3500,5500,8000],ef:l=>`弾の威力 +${l*10}%・連射 +${l*4}%`},
+  {k:'mis',name:'ミサイル',max:3,cost:[2500,5000,9000],ef:l=>`出撃時のミサイル Lv +${l}（最大3）`},
+  {k:'arm',name:'装甲シールド',max:3,cost:[2000,4500,8000],ef:l=>l?`ステージごとに ${l} 回まで被弾を防ぐ`:'被弾を防ぐシールドなし'},
+  {k:'bomb',name:'ボム搭載量',max:2,cost:[1500,4000],ef:l=>`出撃時のボム +${l}`},
+];
+let ups=store.get('sky_intercept_up',{});if(!ups||typeof ups!=='object')ups={};
+const upOf=id=>{const u=ups[id]||{};const o={};for(const U of UPGRADES)o[U.k]=clamp(u[U.k]|0,0,U.max);return o};
+function stats(f){
+  const u=upOf(f.id);
+  return{speed:f.speed*(1+.07*u.eng),dmg:f.dmg*(1+.1*u.gun),fire:f.fire*(1-.04*u.gun),mis:Math.min(3,f.mis+u.mis),bombs:f.bombs+u.bomb,shield:u.arm,hit:f.hit};
+}
+let S=stats(F);
 const yen=n=>n.toLocaleString();
 const earned=()=>Math.floor(score/10);
 function payout(){if(paid)return 0;paid=true;const e=earned();money+=e;store.set('sky_intercept_money',money);return e}
-function selectFighter(f){F=f;SPR.player=SPR.pf[f.id];store.set('sky_intercept_sel',f.id);refreshTitle()}
+function selectFighter(f){F=f;S=stats(f);SPR.player=SPR.pf[f.id];store.set('sky_intercept_sel',f.id);refreshTitle()}
 function refreshTitle(){$('moneyTitle').textContent=yen(money);$('fighterTitle').textContent=F.name;$('hiTitle').textContent=hi.toLocaleString();if(SPR.player)drawHero()}
 function startGame(){
   initAudio();
   SPR.player=SPR.pf[F.id];paid=false;
-  score=0;lives=F.lives;bombs=F.bombs;shotLv=F.gun;misLv=F.mis;kills=0;stage=1;
+  S=stats(F);
+  score=0;lives=F.lives;bombs=S.bombs;shotLv=F.gun;misLv=S.mis;kills=0;stage=1;
   P.x=W/2;P.y=H-110;P.inv=2;P.vis=true;P.dead=0;overT=0;
   pBullets=[];missiles=[];items=[];wrecks=[];parts=[];
   hideAll();state='play';engineOn();startStage();
@@ -865,7 +893,7 @@ function startGame(){
 function startStage(){
   theme=THEMES[(stage-1)%THEMES.length];resetBackground();
   enemies=[];eBullets=[];queue=[];boss=null;
-  stageT=0;phase='waves';phaseT=0;spawnT=2.4;transportDone=false;
+  stageT=0;phase='waves';phaseT=0;spawnT=2.4;transportDone=false;P.shield=S.shield;
   banner={big:'STAGE '+stage,small:theme.name+(stage>3?'（第'+Math.ceil(stage/3)+'周）':''),t:0,dur:3};
 }
 
@@ -924,8 +952,27 @@ function gameOver(){
   $('overOv').hidden=false;
 }
 function openHangar(){engineOff();hideAll();state='title';renderHangar();$('hangarOv').hidden=false}
+function renderUps(){
+  const box=$('ups'),u=upOf(F.id);box.textContent='';
+  const h=document.createElement('h3');h.innerHTML=`機体の強化<small>搭乗中：${F.name}</small>`;box.append(h);
+  for(const U of UPGRADES){
+    const lv=u[U.k],max=lv>=U.max,cost=max?0:U.cost[lv],ok=!max&&money>=cost;
+    const row=document.createElement('button');row.type='button';row.className='up';
+    if(!ok)row.setAttribute('aria-disabled','true');
+    row.innerHTML=`<b>${U.name}　<span class="pip">${'●'.repeat(lv)}${'○'.repeat(U.max-lv)}</span></b>
+      <span class="ef">今：${U.ef(lv)}${max?'':`<br>次：${U.ef(lv+1)}`}</span>
+      <span class="cost ${max?'max':ok?'':'no'}">${max?'最大':(ok?'強化 ':'')+yen(cost)+' 円'}</span>`;
+    row.onclick=()=>{
+      if(!ok)return;
+      money-=cost;const cur=ups[F.id]||{};cur[U.k]=lv+1;ups[F.id]=cur;
+      store.set('sky_intercept_money',money);store.set('sky_intercept_up',ups);
+      initAudio();sfx.power();S=stats(F);renderHangar();
+    };
+    box.append(row);
+  }
+}
 function renderHangar(){
-  $('moneyH').textContent=yen(money);
+  $('moneyH').textContent=yen(money);renderUps();
   const box=$('fleet');box.textContent='';
   const r=Math.min(window.devicePixelRatio||1,2);
   for(const f of FIGHTERS){
@@ -942,8 +989,9 @@ function renderHangar(){
     info.innerHTML=`<div class="fn">${f.name}<small>${f.cls}</small></div><p>${f.desc}</p>
       <div class="bars"><span>速さ</span><i>${bar(f.bars[0])}</i><span>火力</span><i>${bar(f.bars[1])}</i><span>耐久</span><i>${bar(f.bars[2])}</i><span>ボム</span><i>${bar(f.bars[3])}</i></div>`;
     const tag=document.createElement('div');
-    if(sel){tag.className='tag on';tag.textContent='搭乗中'}
-    else if(own){tag.className='tag';tag.textContent='タップで乗り換え'}
+    const ul=Object.values(upOf(f.id)).reduce((a,b)=>a+b,0);
+    if(sel){tag.className='tag on';tag.textContent='搭乗中'+(ul?`（強化 ${ul}段階）`:'')}
+    else if(own){tag.className='tag';tag.textContent='タップで乗り換え'+(ul?`（強化 ${ul}段階）`:'')}
     else if(money>=f.price){tag.className='tag buy';tag.textContent=`${yen(f.price)} 円で解放する`}
     else{tag.className='tag no';tag.textContent=`🔒 ${yen(f.price)} 円（あと ${yen(f.price-money)} 円）`}
     card.append(c,info,tag);
@@ -1338,6 +1386,14 @@ function useBomb(){
 }
 function hitPlayer(){
   if(P.inv>0||bombing>0||!P.vis||P.dead)return;
+  if(P.shield>0){
+    P.shield--;P.inv=1.2;shake=Math.max(shake,6);sfx.hit();noise(.4,.2,3000,'bandpass',600,1.5);
+    addPart('shock',P.x,P.y,0,0,.4,14);
+    for(let i=0;i<16;i++){const a=i/16*TAU;addPart('spark',P.x+Math.cos(a)*20,P.y+Math.sin(a)*20,Math.cos(a)*160,Math.sin(a)*160,.3,1.6,'rgba(150,220,255,.9)')}
+    for(const b of eBullets)if(Math.hypot(b.x-P.x,b.y-P.y)<90)b.dead=true;
+    pops.push({x:P.x,y:P.y-30,text:P.shield?'SHIELD ×'+P.shield:'SHIELD DOWN',t:0,item:true});
+    return;
+  }
   explode(P.x,P.y,2.2);sfx.die();flash=.35;
   addWreck(SPR.player,{x:P.x,y:P.y,ang:0,vx:0,vy:-60,alt:1},1.6,rand(-5,5));
   P.vis=false;P.dead=1.4;lives--;shotLv=Math.max(Math.min(F.gun,2),shotLv-1);misLv=Math.max(0,misLv-1);
@@ -1347,8 +1403,8 @@ function hitPlayer(){
 function firePlayer(dt){
   P.fireT-=dt;muzzle-=dt;
   if(P.fireT<=0){
-    P.fireT=F.fire;muzzle=.04;
-    const add=(dx,a)=>pBullets.push({x:P.x+dx+rand(-.6,.6),y:P.y-20,vx:Math.sin(a)*940,vy:-Math.cos(a)*940,dmg:F.dmg,dead:false});
+    P.fireT=S.fire;muzzle=.04;
+    const add=(dx,a)=>pBullets.push({x:P.x+dx+rand(-.6,.6),y:P.y-20,vx:Math.sin(a)*940,vy:-Math.cos(a)*940,dmg:S.dmg,dead:false});
     add(-5,0);add(5,0);
     if(shotLv>=2){add(-10,-.11);add(10,.11)}
     if(shotLv>=3)add(0,0);
@@ -1379,7 +1435,7 @@ function updatePlayer(dt){
   if(keys.has('ArrowRight')||keys.has('d'))mx++;
   if(keys.has('ArrowUp')||keys.has('w'))my--;
   if(keys.has('ArrowDown')||keys.has('s'))my++;
-  const sp=keys.has('Shift')?F.speed*.5:F.speed,len=Math.hypot(mx,my)||1;
+  const sp=keys.has('Shift')?S.speed*.5:S.speed,len=Math.hypot(mx,my)||1;
   P.x=clamp(P.x+mx/len*sp*dt,16,W-16);P.y=clamp(P.y+my/len*sp*dt,40,H-30);
   let bankT=mx;
   if(drag&&P.dragVx)bankT=clamp(P.dragVx/6,-1,1);
@@ -1421,6 +1477,13 @@ function drawPlayer(){
   ctx.fillStyle='rgba(60,255,120,.9)';ctx.fillRect(P.x+23*sx-1,P.y+10,2,2);
   if(((time*1.2)%1)<.12)ctx.drawImage(FX.glow,P.x-8,P.y+18,16,16);
   ctx.globalCompositeOperation='source-over';
+  if(P.shield>0){
+    ctx.globalCompositeOperation='lighter';
+    const k=.35+.15*Math.sin(time*5);
+    ctx.strokeStyle=`rgba(140,210,255,${k})`;ctx.lineWidth=1.6;ctx.beginPath();ctx.arc(P.x,P.y+2,30,0,TAU);ctx.stroke();
+    ctx.strokeStyle=`rgba(140,210,255,${k*.4})`;ctx.lineWidth=5;ctx.beginPath();ctx.arc(P.x,P.y+2,30,0,TAU);ctx.stroke();
+    ctx.globalCompositeOperation='source-over';
+  }
   // 当たり判定
   ctx.fillStyle='rgba(255,255,255,.95)';ctx.strokeStyle='#ff3b30';ctx.lineWidth=1.3;ctx.beginPath();ctx.arc(P.x,P.y+2,2.6,0,TAU);ctx.fill();ctx.stroke();
 }
@@ -1486,7 +1549,7 @@ function collisions(){
   if(!P.vis||P.dead)return;
   for(const b of eBullets){
     if(b.dead)continue;
-    const r=BRAD[b.k]*.75+F.hit;
+    const r=BRAD[b.k]*.75+S.hit;
     if((b.x-P.x)**2+(b.y-P.y-2)**2<r*r){b.dead=true;hitPlayer();if(!P.vis)return}
   }
   for(const e of enemies){
@@ -1744,6 +1807,7 @@ function drawHud(){
   const bar=(n,m)=>'▮'.repeat(n)+'▯'.repeat(m-n);
   txt('GUN '+bar(shotLv,5),10,H-72,'14px '+MONO,HUDC);
   txt('AAM '+bar(misLv,3),10,H-54,'14px '+MONO,HUDC);
+  if(S.shield>0)txt('SHLD '+bar(P.shield||0,S.shield),10,H-90,'14px '+MONO,'#8fd2ff');
   // ボム
   const B=BOMB_BTN,ready=bombs>0&&bombing<=0;
   if(touchUsed){
